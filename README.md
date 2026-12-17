@@ -136,6 +136,7 @@ These are documented trade-offs made to keep the codebase readable and the
 correctness story airtight, not oversights — and they're good, honest
 talking points if asked about them.
 
-## License
+## Author & License
 
-MIT.
+Created by **Amaan Moin Khan**. Licensed under the MIT License.
+
