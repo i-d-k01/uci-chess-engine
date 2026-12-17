@@ -1,0 +1,14 @@
+# Compiled binaries
+chess_engine
+test_perft
+
+# Object files & debug symbols
+*.o
+*.out
+*.exe
+*.dSYM/
+
+# macOS & Editor junk
+.DS_Store
+.vscode/
+.idea/
