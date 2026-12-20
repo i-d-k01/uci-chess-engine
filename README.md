@@ -138,5 +138,6 @@ talking points if asked about them.
 
 ## Author & License
 
-Created by **Amaan Moin Khan**. Licensed under the MIT License.
+Created by **Amaan Moin Khan**.
+
 
