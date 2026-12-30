@@ -18,7 +18,7 @@
 #include <sstream>
 #include <optional>
 #include <chrono>
-
+#include <algorithm>
 using namespace chess;
 
 namespace {
@@ -59,6 +59,8 @@ std::string gameOverMessage(const Board& b) {
     return "Stalemate — draw.";
 }
 
+// fix here !~~!!!!! 
+
 void uciLoop() {
     Board board = Board::startPosition();
     TranspositionTable tt(64);
@@ -87,7 +89,10 @@ void uciLoop() {
             } else if (sub == "fen") {
                 std::string fen, tok;
                 // A FEN string is exactly 6 space-separated fields.
-                for (int i = 0; i < 6 && (iss >> tok); i++) {
+                while(iss >> tok) {
+                    if(tok == "moves"){
+                        break; 
+                    }
                     if (!fen.empty()) fen += " ";
                     fen += tok;
                 }
@@ -106,15 +111,78 @@ void uciLoop() {
             limits.maxDepth = 64;
             limits.maxTimeSeconds = 5.0;
             std::string tok;
+            // adding these new variables :
+            int wtime = -1;
+            int btime = -1;
+            int winc = 0;
+            int binc = 0;
+            int movetogo = 0;
+            bool hasFixedLimit = false;
+
             while (iss >> tok) {
-                if (tok == "depth") { int d; iss >> d; limits.maxDepth = d; limits.maxTimeSeconds = 1e9; }
-                else if (tok == "movetime") { int ms; iss >> ms; limits.maxTimeSeconds = ms / 1000.0; }
+                if (tok == "depth") { 
+                    int d;
+                    iss >> d; 
+                    limits.maxDepth = d; 
+                    limits.maxTimeSeconds = 1e9; 
+                    hasFixedLimit = true;
+                }
+                else if (tok == "movetime") { 
+                    int ms; 
+                    iss >> ms; 
+                    limits.maxTimeSeconds = ms / 1000.0; 
+                    hasFixedLimit = true;
+                }
+                else if(tok == "wtime"){
+                    iss>>wtime;
+                }
+                else if(tok == "btime"){
+                    iss>>btime;
+                }
+                else if(tok == "winc"){
+                    iss>>winc;
+                }
+                else if(tok == "binc"){
+                    iss>>binc;
+                }
+                else if(tok == "movestogo"){
+                    iss>>movetogo;
+                }
+            }
+            if(hasFixedLimit == false){
+                int myTime = 0;
+                int myInc = 0;
+                if(board.sideToMove == WHITE){
+                    myTime = wtime;
+                    myInc = winc;
+                }else {
+                    myTime = btime;
+                    myInc = binc;
+                }
+                if(myTime >= 0 ){
+                        // computng how many mili sec to spend on this move 
+                        double M = (movetogo > 0)? movetogo : 30;
+                        double budget = (myTime /M) + (0.8* myInc);
+                        // cap ing the budget time 
+                        if(budget > myTime / 2.0 ){
+                            budget = myTime/2.0;
+                        }
+                        if (budget > myTime - 50){
+                            budget = myTime - 50;
+                        }
+                        // budget = std::min(budget, myTime / 2 ,myTime-50 ) ;
+
+                        if(budget < 10){
+                            budget = 10;
+                        }
+                        limits.maxTimeSeconds =  budget / 1000.0;
+                    }   
             }
             SearchResult result = search.findBestMove(board, limits, [](const std::string& s) {
                 std::cout << s << "\n" << std::flush;
             });
             std::cout << "bestmove " << (result.bestMove.from >= 0 ? result.bestMove.toUci() : "0000")
-                      << "\n" << std::flush;
+                    << "\n" << std::flush;
         } else if (cmd == "quit") {
             break;
         }
