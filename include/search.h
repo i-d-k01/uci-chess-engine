@@ -45,7 +45,7 @@ private:
 
     bool timeUp();
     int negamax(const Board& b, int depth, int alpha, int beta, int ply);
-    int quiescence(const Board& b, int alpha, int beta);
+    int quiescence(const Board& b, int alpha, int beta , int ply);
     void orderMoves(std::vector<Move>& moves, const Move* ttMove) const;
 };
 

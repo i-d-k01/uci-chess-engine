@@ -119,7 +119,9 @@ int evaluate(const Board& b) {
     }
     constexpr int MAX_NON_PAWN_MATERIAL = 2 * (2*320 + 2*330 + 2*500 + 900); // both sides, full set
     double phase = static_cast<double>(nonPawnMaterial) / MAX_NON_PAWN_MATERIAL; // 1.0 = opening, 0.0 = bare endgame
-
+    if(phase >= 1.0){
+        phase = 1.0;
+    }
     for (int sq = 0; sq < 64; sq++) {
         int p = b.pieceAt(sq);
         if (p == EMPTY) continue;

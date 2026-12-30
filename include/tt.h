@@ -3,7 +3,7 @@
 #include "types.h"
 #include <cstdint>
 #include <vector>
-
+#include <algorithm>
 namespace chess {
 
 enum TTFlag : uint8_t { TT_EXACT, TT_LOWERBOUND, TT_UPPERBOUND };

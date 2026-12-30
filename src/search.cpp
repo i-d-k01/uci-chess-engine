@@ -35,22 +35,37 @@ void Search::orderMoves(std::vector<Move>& moves, const Move* ttMove) const {
     });
 }
 
-int Search::quiescence(const Board& b, int alpha, int beta) {
+int Search::quiescence(const Board& b, int alpha, int beta,int ply) {
     nodeCount++;
     if (timeUp()) return evaluate(b);
-
-    int standPat = evaluate(b);
-    if (standPat >= beta) return beta;
-    if (standPat > alpha) alpha = standPat;
+    bool is_check = inCheck(b, b.sideToMove);
+    if( !is_check){
+        int standPat = evaluate(b);
+        if (standPat >= beta) return beta;
+        if (standPat > alpha) alpha = standPat;
+    }
 
     std::vector<Move> moves = generateLegalMoves(b);
+    if(moves.empty()){
+        if(is_check){
+            return -MATE_SCORE + ply;
+        }else{
+            return 0;
+        }
+    }
     std::vector<Move> captures;
     captures.reserve(moves.size());
-    for (auto& m : moves) if (m.isCapture()) captures.push_back(m);
+    for (auto& m : moves){
+        if (is_check){ 
+            captures.push_back(m);
+        }else if(m.isCapture() || m.isPromotion()){
+            captures.push_back(m);
+        }
+    }
     orderMoves(captures, nullptr);
 
     for (const Move& m : captures) {
-        int score = -quiescence(b.applyMove(m), -beta, -alpha);
+        int score = -quiescence(b.applyMove(m), -beta, -alpha,ply+1);
         if (stopped) return alpha;
         if (score >= beta) return beta;
         if (score > alpha) alpha = score;
@@ -65,12 +80,11 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     uint64_t key = 0;
     // (Hash computed lazily below only if we have a TT to consult — keeps
     // the hot path cheap when depth is already 0.)
-    if (depth == 0) return quiescence(b, alpha, beta);
+    if (depth == 0) return quiescence(b, alpha, beta,ply);
 
     key = computeHash(b);
     int origAlpha = alpha;
     const TTEntry* entry = tt.probe(key);
-    Move ttMoveStorage;
     const Move* ttMove = nullptr;
     if (entry) {
         ttMove = &entry->bestMove;
