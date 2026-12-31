@@ -4,7 +4,7 @@
 #include "tt.h"
 #include <chrono>
 #include <functional>
-
+#include<vector>
 namespace chess {
 
 struct SearchLimits {
@@ -32,10 +32,12 @@ public:
     // If `onInfo` is set, it is called after each completed depth with a
     // UCI-style "info ..." string — used by the UCI front-end to report
     // search progress to a GUI.
-    SearchResult findBestMove(const Board& root, SearchLimits limits,
-                               const std::function<void(const std::string&)>& onInfo = nullptr);
+    SearchResult findBestMove(const Board& root, SearchLimits limits, const std::vector<uint64_t>& gameHistory = {} ,
+                            const std::function<void(const std::string&)>& onInfo = nullptr);
 
 private:
+    std::vector<uint64_t> history;
+    bool isRepetition(uint64_t key, int halfmoveClock) const;
     TranspositionTable& tt;
     std::chrono::steady_clock::time_point startTime;
     double timeLimitSeconds = 0;

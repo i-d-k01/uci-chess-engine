@@ -19,6 +19,8 @@
 #include <optional>
 #include <chrono>
 #include <algorithm>
+#include "zobrist.h"
+#include<vector>
 using namespace chess;
 
 namespace {
@@ -66,6 +68,8 @@ void uciLoop() {
     TranspositionTable tt(64);
     Search search(tt);
 
+    std::vector<uint64_t> positionHistory ;
+    positionHistory.push_back(computeHash(board));
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream iss(line);
@@ -81,6 +85,8 @@ void uciLoop() {
         } else if (cmd == "ucinewgame") {
             board = Board::startPosition();
             tt.clear();
+            positionHistory.clear();
+            positionHistory.push_back(computeHash(board));
         } else if (cmd == "position") {
             std::string sub;
             iss >> sub;
@@ -98,13 +104,18 @@ void uciLoop() {
                 }
                 board = Board::fromFen(fen);
             }
+            positionHistory.clear();
+            positionHistory.push_back(computeHash(board));
             // Whatever remains on the line (if anything) is "moves <uci> <uci> ...";
             // the "moves" keyword itself is just skipped over.
             std::string tok;
             while (iss >> tok) {
                 if (tok == "moves") continue;
                 auto mv = parseUciMove(board, tok);
-                if (mv) board = board.applyMove(*mv);
+                if (mv) {
+                    board = board.applyMove(*mv);
+                    positionHistory.push_back(computeHash(board));
+                }
             }
         } else if (cmd == "go") {
             SearchLimits limits;
@@ -178,7 +189,8 @@ void uciLoop() {
                         limits.maxTimeSeconds =  budget / 1000.0;
                     }   
             }
-            SearchResult result = search.findBestMove(board, limits, [](const std::string& s) {
+            //add in definition also 
+            SearchResult result = search.findBestMove(board, limits, positionHistory,[](const std::string& s) {
                 std::cout << s << "\n" << std::flush;
             });
             std::cout << "bestmove " << (result.bestMove.from >= 0 ? result.bestMove.toUci() : "0000")
@@ -201,11 +213,10 @@ void playMode() {
     std::string colorChoice;
     std::getline(std::cin, colorChoice);
     Color humanColor = (!colorChoice.empty() && (colorChoice[0] == 'b' || colorChoice[0] == 'B')) ? BLACK : WHITE;
-
     Board board = Board::startPosition();
     TranspositionTable tt(64);
     Search search(tt);
-
+    std::vector <uint64_t> positionHistory{computeHash(board)};
     while (true) {
         board.print();
         std::string over = gameOverMessage(board);
@@ -240,13 +251,14 @@ void playMode() {
             SearchLimits limits;
             limits.maxDepth = 8;
             limits.maxTimeSeconds = 3.0;
-            SearchResult result = search.findBestMove(board, limits);
+            SearchResult result = search.findBestMove(board, limits, positionHistory);
             std::cout << "Engine plays: " << result.bestMove.toUci()
                       << "  (depth " << result.depthReached
                       << ", score " << result.score << " cp"
                       << ", " << result.nodes << " nodes)\n";
             board = board.applyMove(result.bestMove);
         }
+        positionHistory.push_back(computeHash(board));
     }
 }
 

@@ -92,16 +92,33 @@ int Search::quiescence(const Board& b, int alpha, int beta,int ply) {
     return alpha;
 }
 
+bool Search::isRepetition(uint64_t key, int halfmoveClock) const{
+    int n = static_cast<int>(history.size()) ;
+    for(int i = n-2 ; (i >= 0)&& ((n - i) <= halfmoveClock) ; i -= 2){
+        if(history[i] == key) return true;
+    }
+    return false;
+}
 int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     nodeCount++;
     if (timeUp()) return evaluate(b);
 
     uint64_t key = 0;
-    // (Hash computed lazily below only if we have a TT to consult — keeps
-    // the hot path cheap when depth is already 0.)
+    if(b.halfmoveClock >= 100){
+        if(!inCheck(b, b.sideToMove)) return 0;
+        if(generateLegalMoves(b).empty()){
+            return -MATE_SCORE + ply;
+        }else{
+            return 0;
+        }
+    }
+    key = computeHash(b);
+    if(isRepetition(key, b.halfmoveClock)){
+        return 0;
+    }
+    
     if (depth == 0) return quiescence(b, alpha, beta,ply);
 
-    key = computeHash(b);
     int origAlpha = alpha;
     const TTEntry* entry = tt.probe(key);
     const Move* ttMove = nullptr;
@@ -127,7 +144,9 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     int bestScore = -INF_SCORE;
     Move bestMove = moves[0];
     for (const Move& m : moves) {
+        history.push_back(key);
         int score = -negamax(b.applyMove(m), depth - 1, -beta, -alpha, ply + 1);
+        history.pop_back();
         if (stopped) return bestScore == -INF_SCORE ? evaluate(b) : bestScore;
         if (score > bestScore) { bestScore = score; bestMove = m; }
         if (score > alpha) alpha = score;
@@ -139,13 +158,17 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     return bestScore;
 }
 
-SearchResult Search::findBestMove(const Board& root, SearchLimits limits,
+SearchResult Search::findBestMove(const Board& root, SearchLimits limits, const std::vector<uint64_t>& gameHistory ,
                                     const std::function<void(const std::string&)>& onInfo) {
+    
     startTime = std::chrono::steady_clock::now();
     timeLimitSeconds = limits.maxTimeSeconds;
     stopped = false;
     nodeCount = 0;
-
+    history = gameHistory;
+    if(history.empty()){
+        history.push_back(computeHash(root));
+    }
     SearchResult result;
     std::vector<Move> rootMoves = generateLegalMoves(root);
     if (rootMoves.empty()) return result; // checkmate/stalemate at root — no move to make
@@ -200,7 +223,7 @@ SearchResult Search::findBestMove(const Board& root, SearchLimits limits,
         }
 
         // Found a forced mate — no point searching deeper.
-        if (std::abs(depthBestScore) > MATE_THRESHOLD - 1000) break;
+        if (std::abs(depthBestScore) > MATE_THRESHOLD) break;
     }
     return result;
 }
