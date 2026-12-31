@@ -8,6 +8,25 @@
 #include <cstdlib>
 
 namespace chess {
+constexpr int MATE_THRESHOLD = MATE_SCORE -1000 ;
+
+int scoreToTT(int score , int ply){
+    if(score > MATE_THRESHOLD){
+        return score + ply ;
+    }else if (score < -MATE_THRESHOLD){
+        return score -ply;
+    }
+    return score;
+}
+int scoreFromTT(int score, int ply){
+    if(score < -MATE_THRESHOLD){
+        return score + ply ;
+    }
+    else if(score > MATE_THRESHOLD){
+        return score -ply;
+    }
+    return score;
+}
 
 bool Search::timeUp() {
     if (!timeBoundedSearch) return false;
@@ -89,10 +108,11 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     if (entry) {
         ttMove = &entry->bestMove;
         if (entry->depth >= depth) {
-            if (entry->flag == TT_EXACT) return entry->score;
-            if (entry->flag == TT_LOWERBOUND) alpha = std::max(alpha, entry->score);
-            else if (entry->flag == TT_UPPERBOUND) beta = std::min(beta, entry->score);
-            if (alpha >= beta) return entry->score;
+            int ttScore = scoreFromTT(entry->score,ply);
+            if (entry->flag == TT_EXACT) return ttScore;
+            if (entry->flag == TT_LOWERBOUND) alpha = std::max(alpha, ttScore);
+            else if (entry->flag == TT_UPPERBOUND) beta = std::min(beta, ttScore);
+            if (alpha >= beta) return ttScore;
         }
     }
 
@@ -101,6 +121,7 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
         Color us = b.sideToMove;
         return inCheck(b, us) ? (-MATE_SCORE + ply) : 0; // checkmate vs. stalemate
     }
+
     orderMoves(moves, ttMove);
 
     int bestScore = -INF_SCORE;
@@ -114,7 +135,7 @@ int Search::negamax(const Board& b, int depth, int alpha, int beta, int ply) {
     }
 
     TTFlag flag = (bestScore <= origAlpha) ? TT_UPPERBOUND : (bestScore >= beta) ? TT_LOWERBOUND : TT_EXACT;
-    tt.store(key, depth, bestScore, flag, bestMove);
+    tt.store(key, depth, scoreToTT(bestScore,ply), flag, bestMove);
     return bestScore;
 }
 
@@ -161,15 +182,25 @@ SearchResult Search::findBestMove(const Board& root, SearchLimits limits,
             std::ostringstream oss;
             double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - startTime).count();
             uint64_t nps = elapsed > 0 ? static_cast<uint64_t>(nodeCount / elapsed) : 0;
-            oss << "info depth " << depth << " score cp " << depthBestScore
-                << " nodes " << nodeCount << " nps " << nps
+            oss << "info depth " << depth ; 
+            if(std::abs(depthBestScore)>MATE_THRESHOLD){
+                int piles  = MATE_SCORE - std::abs(depthBestScore) ;
+                int mateMoves = (piles + 1)/2;
+                if(depthBestScore<0){
+                    mateMoves = - mateMoves;
+                }
+                oss<<" score mate "<<mateMoves;
+            }else{
+                oss<< " score cp "<< depthBestScore;
+            }
+            oss<< " nodes " << nodeCount << " nps " << nps
                 << " time " << static_cast<int>(elapsed * 1000)
                 << " pv " << depthBestMove.toUci();
             onInfo(oss.str());
         }
 
         // Found a forced mate — no point searching deeper.
-        if (std::abs(depthBestScore) > MATE_SCORE - 1000) break;
+        if (std::abs(depthBestScore) > MATE_THRESHOLD - 1000) break;
     }
     return result;
 }
